@@ -7,7 +7,7 @@ export function Brand({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-3">
       {/* Placeholder emblem: replace public/logo.svg with the academy logo. */}
-      <img src="/logo.svg" alt="" width={46} height={46} className="h-11 w-11 shrink-0" />
+      <img src="/logo.png" alt="" width={46} height={46} className="h-11 w-11 shrink-0" />
       <span className="leading-none">
         <span className={`block font-display text-2xl font-bold tracking-[.14em] ${light ? "text-white" : "text-navy"}`}>SALVERA</span>
         <span className={`mt-1 block text-[.68rem] font-bold uppercase tracking-[.22em] ${light ? "text-emerald-300" : "text-forest"}`}>Language Academy</span>
