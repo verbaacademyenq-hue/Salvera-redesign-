@@ -25,6 +25,11 @@ export async function register(_: unknown, fd: FormData) {
 
 export async function forgotPassword(_: unknown, fd: FormData) {
   const email = z.string().email().safeParse(fd.get("email"));
-  if (email.success) await createClient().auth.resetPasswordForEmail(email.data, { redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=/reset-password` });
+  if (email.success) {
+    const { error } = await createClient().auth.resetPasswordForEmail(email.data, {
+      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=/reset-password`
+    });
+    if (error) console.error("[SALVERA password reset] Supabase error:", error.message);
+  }
   return { ok: "If that email has an account, a reset link is on its way." };
 }
