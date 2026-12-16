@@ -43,7 +43,7 @@ export default async function Dashboard() {
               {latest?.status === "rejected" && <p className="text-red-700">Your last payment was not approved.{latest.note ? ` Note: ${latest.note}` : ""} You can submit it again.</p>}
               {(!latest || latest.status === "rejected") && (<>
                 <p>SALVERA will send you payment instructions privately. After you pay, submit your reference here.</p>
-                <PaymentForm enrolmentId={e.id} /></>)}
+                </>)}
             </div>)}
             {(e.status === "active" || e.status === "completed") && (<div className="mt-3">
               <div className="h-2 bg-slate-200 rounded" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>

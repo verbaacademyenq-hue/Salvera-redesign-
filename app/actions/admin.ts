@@ -16,22 +16,62 @@ const go = (path: string, kind: "ok" | "err", key: string): never => {
 
 export async function reviewPayment(fd: FormData) {
   const { supabase, user } = await requireAdmin();
-  const p = z.object({ id: uuid, decision: z.enum(["approve", "reject"]), note: z.string().max(500) }).safeParse({ id: fd.get("paymentId"), decision: fd.get("decision"), note: s(fd, "note") });
+  const p = z.object({
+    id: uuid,
+    decision: z.enum(["approve", "reject"]),
+    note: z.string().max(500)
+  }).safeParse({
+    id: fd.get("paymentId"),
+    decision: fd.get("decision"),
+    note: s(fd, "note")
+  });
+
   if (!p.success) return go("/admin/payments", "err", "invalid");
+
   const { id, decision, note } = p.data;
-  const { data: pay } = await supabase.from("payments").select("id,enrolment_id,status,enrolments(learner_id,courses(title))").eq("id", id).single();
-  if (!pay || pay.status !== "pending") return go("/admin/payments", "err", "nothing");
-  const up = await supabase.from("payments").update({ status: decision === "approve" ? "approved" : "rejected", reviewed_by: user.id, reviewed_at: new Date().toISOString(), note: note || null }).eq("id", id).eq("status", "pending");
+  const { data: pay } = await supabase.from("payments")
+    .select("id,enrolment_id,lesson_id,status,enrolments(learner_id,course_id,courses(title)),lessons(title,sequence_no)")
+    .eq("id", id).single();
+
+  if (!pay || !["pending", "evidence_submitted", "under_review"].includes(pay.status)) {
+    return go("/admin/payments", "err", "nothing");
+  }
+
+  const up = await supabase.from("payments").update({
+    status: decision === "approve" ? "approved" : "rejected",
+    reviewer: user.id,
+    reviewed_at: new Date().toISOString(),
+    admin_note: note || null
+  }).eq("id", id)
+    .in("status", ["pending", "evidence_submitted", "under_review"]);
+
   if (up.error) return go("/admin/payments", "err", "db");
-  if (decision === "approve") {
-    const en = await supabase.from("enrolments").update({ status: "active" }).eq("id", pay.enrolment_id).eq("status", "requested");
+
+  const e: any = pay.enrolments;
+  if (decision === "approve" && e) {
+    const en = await supabase.from("enrolments")
+      .update({ status: "active" })
+      .eq("id", pay.enrolment_id)
+      .in("status", ["pending_payment", "active"]);
     if (en.error) return go("/admin/payments", "err", "db");
   }
-  const e: any = pay.enrolments; const to = e ? await emailOf(e.learner_id) : null; const title = e?.courses?.title ?? "your course";
-  await sendEmail(to, decision === "approve" ? "Your SALVERA enrolment is confirmed" : "Your SALVERA payment was not approved",
-    decision === "approve" ? `Your payment for ${title} has been approved. Log in to start learning.`
-      : `Your payment for ${title} could not be approved.${note ? ` Note: ${note}` : ""} Please log in to submit it again or contact us.`);
+
+  const to = e ? await emailOf(e.learner_id) : null;
+  const courseTitle = e?.courses?.title ?? "your course";
+  const lessonTitle = (pay as any).lessons?.title ?? "your lesson";
+
+  await sendEmail(
+    to,
+    decision === "approve" ? "SALVERA lesson payment approved" : "SALVERA lesson payment update",
+    decision === "approve"
+      ? `Your $10 USD payment for ${lessonTitle} in ${courseTitle} has been approved. Log in to access your lesson.`
+      : `Your payment for ${lessonTitle} in ${courseTitle} was not approved.${note ? ` Note: ${note}` : ""} Please log in to review the details.`
+  );
+
   revalidatePath("/admin/payments");
+  revalidatePath("/dashboard");
+  if (e?.course_id) revalidatePath(`/learn/${e.course_id}`);
+
   return go("/admin/payments", "ok", decision === "approve" ? "payment_approved" : "payment_rejected");
 }
 

@@ -14,8 +14,18 @@ export async function requireAdmin() {
 }
 
 export async function canAccessCourse(supabase: any, userId: string, courseId: string): Promise<boolean> {
-  const { data: ok } = await supabase.rpc("has_access", { cid: courseId });
-  if (ok) return true;
-  const { data: p } = await supabase.from("profiles").select("role").eq("id", userId).single();
-  return p?.role === "admin";
+  const { data: profile } = await supabase
+    .from("profiles").select("role").eq("id", userId).single();
+
+  if (profile?.role === "admin") return true;
+
+  const { data: enrolment } = await supabase
+    .from("enrolments")
+    .select("id")
+    .eq("learner_id", userId)
+    .eq("course_id", courseId)
+    .in("status", ["pending_payment", "active"])
+    .maybeSingle();
+
+  return !!enrolment;
 }
