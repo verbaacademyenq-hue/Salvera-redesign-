@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import PaymentForm from "@/components/PaymentForm";
 export const dynamic = "force-dynamic";
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: { notice?: string } }) {
   const { supabase, user } = await requireUser();
   const [{ data: profile }, { data: enrols }] = await Promise.all([
     supabase.from("profiles").select("full_name,role").eq("id", user.id).single(),
@@ -25,6 +25,8 @@ export default async function Dashboard() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-12">
       <h1 className="text-4xl">Welcome{profile?.full_name ? `, ${profile.full_name}` : ""}</h1>
+      {searchParams.notice === "not-admin" && <p role="alert" className="mt-4 rounded-md border border-red-700 bg-red-50 p-3 text-red-800">This account does not have administrator access. If you are the administrator, open Account to see how this account is recorded.</p>}
+      {!profile && <p role="alert" className="mt-4 rounded-md border border-red-700 bg-red-50 p-3 text-red-800">Your profile record is missing. Open Account for details.</p>}
       <div className="mt-4 flex flex-wrap gap-3">
         {profile?.role === "admin" && <Link href="/admin" className="btn btn-outline">Admin</Link>}
         <Link href="/dashboard/account" className="btn btn-outline">Account</Link>
@@ -43,7 +45,7 @@ export default async function Dashboard() {
               {latest?.status === "rejected" && <p className="text-red-700">Your last payment was not approved.{latest.note ? ` Note: ${latest.note}` : ""} You can submit it again.</p>}
               {(!latest || latest.status === "rejected") && (<>
                 <p>SALVERA will send you payment instructions privately. After you pay, submit your reference here.</p>
-                </>)}
+                <PaymentForm enrolmentId={e.id} /></>)}
             </div>)}
             {(e.status === "active" || e.status === "completed") && (<div className="mt-3">
               <div className="h-2 bg-slate-200 rounded" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>

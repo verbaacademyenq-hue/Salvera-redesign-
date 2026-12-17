@@ -6,26 +6,16 @@ export async function requireUser(next = "/dashboard") {
   if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
   return { supabase, user };
 }
+// Role comes from the database (profiles.role). Nothing is hardcoded.
 export async function requireAdmin() {
   const { supabase, user } = await requireUser("/admin");
-  const { data } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  if (data?.role !== "admin") redirect("/dashboard");
+  const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (data?.role !== "admin") redirect("/dashboard?notice=not-admin");
   return { supabase, user };
 }
-
 export async function canAccessCourse(supabase: any, userId: string, courseId: string): Promise<boolean> {
-  const { data: profile } = await supabase
-    .from("profiles").select("role").eq("id", userId).single();
-
-  if (profile?.role === "admin") return true;
-
-  const { data: enrolment } = await supabase
-    .from("enrolments")
-    .select("id")
-    .eq("learner_id", userId)
-    .eq("course_id", courseId)
-    .in("status", ["pending_payment", "active"])
-    .maybeSingle();
-
-  return !!enrolment;
+  const { data: ok } = await supabase.rpc("has_access", { cid: courseId });
+  if (ok) return true;
+  const { data: p } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+  return p?.role === "admin";
 }
