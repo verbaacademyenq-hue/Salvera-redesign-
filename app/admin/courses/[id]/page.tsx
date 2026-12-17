@@ -12,7 +12,7 @@ export default async function EditCourse({ params, searchParams }: { params: { i
   const { data: c } = await supabase.from("courses").select("*").eq("id", params.id).single();
   if (!c) notFound();
   const [{ data: lessons }, { data: mats }] = await Promise.all([
-    supabase.from("lessons").select("id,position,title,body").eq("course_id", c.id).order("position"),
+    supabase.from("lessons").select("id,position:sequence_no,title,body:content_text").eq("course_id", c.id).order("sequence_no"),
     supabase.from("materials").select("id,title,lesson_id,downloadable").eq("course_id", c.id)]);
   return (<main className="mx-auto max-w-3xl px-5 py-12"><Link href="/admin/courses" className="underline">Courses</Link>
     <h1 className="text-3xl mt-3">{c.title}</h1>

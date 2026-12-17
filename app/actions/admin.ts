@@ -103,8 +103,8 @@ export async function addLesson(fd: FormData) {
   const p = z.object({ courseId: uuid, title: z.string().trim().min(1).max(200) }).safeParse({ courseId: fd.get("courseId"), title: fd.get("title") });
   if (!p.success) return go(`/admin/courses/${s(fd, "courseId")}`, "err", "invalid");
   const path = `/admin/courses/${p.data.courseId}`;
-  const { data: last } = await supabase.from("lessons").select("position").eq("course_id", p.data.courseId).order("position", { ascending: false }).limit(1);
-  const r = await supabase.from("lessons").insert({ course_id: p.data.courseId, title: p.data.title, body: s(fd, "body").slice(0, 50000), position: (last?.[0]?.position ?? 0) + 1 });
+  const { data: last } = await supabase.from("lessons").select("sequence_no").eq("course_id", p.data.courseId).order("sequence_no", { ascending: false }).limit(1);
+  const r = await supabase.from("lessons").insert({ course_id: p.data.courseId, title: p.data.title, content_text: s(fd, "body").slice(0, 50000), sequence_no: (last?.[0]?.sequence_no ?? 0) + 1 });
   revalidatePath(path); return go(path, r.error ? "err" : "ok", r.error ? "db" : "lesson_added");
 }
 export async function saveLesson(fd: FormData) {
@@ -112,7 +112,7 @@ export async function saveLesson(fd: FormData) {
   const p = z.object({ id: uuid, courseId: uuid, title: z.string().trim().min(1).max(200) }).safeParse({ id: fd.get("id"), courseId: fd.get("courseId"), title: fd.get("title") });
   if (!p.success) return go(`/admin/courses/${s(fd, "courseId")}`, "err", "invalid");
   const path = `/admin/courses/${p.data.courseId}`;
-  const r = await supabase.from("lessons").update({ title: p.data.title, body: s(fd, "body").slice(0, 50000) }).eq("id", p.data.id);
+  const r = await supabase.from("lessons").update({ title: p.data.title, content_text: s(fd, "body").slice(0, 50000) }).eq("id", p.data.id);
   revalidatePath(path); return go(path, r.error ? "err" : "ok", r.error ? "db" : "lesson_saved");
 }
 export async function deleteLesson(fd: FormData) {
