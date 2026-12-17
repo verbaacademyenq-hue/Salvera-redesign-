@@ -15,12 +15,17 @@ export default async function Dashboard({ searchParams }: { searchParams: { noti
   const { data: pays } = ids.length ? await supabase.from("payments").select("enrolment_id,status,note,created_at").in("enrolment_id", ids).order("created_at", { ascending: false }) : { data: [] };
   const { data: certs } = ids.length ? await supabase.from("certificates").select("id,enrolment_id").in("enrolment_id", ids) : { data: [] };
   const cards = await Promise.all(list.map(async (e: any) => {
-    let done = 0, total = 0;
-    if (e.status === "active" || e.status === "completed") {
-      const { data } = await supabase.rpc("course_outline", { cid: e.courses.id });
-      total = data?.length ?? 0; done = (data as any[] | null)?.filter((l) => l.completed).length ?? 0;
-    }
-    return { e, done, total, cert: (certs as any[] | null)?.find((c) => c.enrolment_id === e.id), latest: (pays as any[] | null)?.find((p) => p.enrolment_id === e.id) };
+    const { data } = await supabase.rpc("course_outline", { cid: e.courses.id });
+    const outline = Array.isArray(data) ? data : [];
+    const done = outline.filter((l: any) => l.completed).length;
+    const total = outline.length;
+    const eligibleLesson = outline.find((l: any) => l.eligible_for_payment);
+    const pendingLesson = outline.find((l: any) => l.payment_pending);
+    return {
+      e, done, total, eligibleLesson, pendingLesson,
+      cert: (certs as any[] | null)?.find((c) => c.enrolment_id === e.id),
+      latest: (pays as any[] | null)?.find((p) => p.enrolment_id === e.id)
+    };
   }));
   return (
     <main className="mx-auto max-w-3xl px-5 py-12">
@@ -35,18 +40,21 @@ export default async function Dashboard({ searchParams }: { searchParams: { noti
       <h2 className="text-2xl mt-10">My courses</h2>
       {!cards.length && <p className="mt-3">You have no enrolments yet. <Link href="/catalogue" className="underline">Browse the catalogue</Link>.</p>}
       <ul className="mt-4 space-y-4">
-        {cards.map(({ e, done, total, latest, cert }) => (
+        {cards.map(({ e, done, total, eligibleLesson, pendingLesson, cert }) => (
           <li key={e.id} className="border border-slate-200 rounded-md p-5">
             <p className="text-forest font-medium">{e.courses.language}, {e.courses.level}</p>
             <h3 className="text-xl">{e.courses.title}</h3>
             <p className="mt-1">Status: <strong>{e.status}</strong></p>
-            {e.status === "requested" && (<div className="mt-3">
-              {latest?.status === "pending" && <p>Your payment is awaiting review.</p>}
-              {latest?.status === "rejected" && <p className="text-red-700">Your last payment was not approved.{latest.note ? ` Note: ${latest.note}` : ""} You can submit it again.</p>}
-              {(!latest || latest.status === "rejected") && (<>
-                <p>SALVERA will send you payment instructions privately. After you pay, submit your reference here.</p>
-                <PaymentForm enrolmentId={e.id} /></>)}
-            </div>)}
+            {(e.status === "pending_payment" || e.status === "active") && (
+              <div className="mt-3">
+                {pendingLesson && <p>Your payment for {pendingLesson.title} is awaiting review.</p>}
+                {!pendingLesson && eligibleLesson && <>
+                  <p>Payment for your next lesson: {eligibleLesson.title}. After paying, submit your reference here.</p>
+                  <PaymentForm enrolmentId={e.id} lessonId={eligibleLesson.id} />
+                </>}
+                {!pendingLesson && !eligibleLesson && <p>Complete the previous lesson before paying for the next one, or all available lesson payments may already be complete.</p>}
+              </div>
+            )}
             {(e.status === "active" || e.status === "completed") && (<div className="mt-3">
               <div className="h-2 bg-slate-200 rounded" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
                 <div className="h-2 bg-forest rounded" style={{ width: total ? `${(done / total) * 100}%` : "0%" }} /></div>
