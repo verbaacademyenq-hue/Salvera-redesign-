@@ -39,3 +39,21 @@
   .reveal { animation: rise both linear; animation-timeline: view(); animation-range: entry 5% entry 35%; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* Lesson content (learner view). Uses the existing brand colours only. */
+.lesson-body { line-height: 1.75; }
+.lesson-body > * + * { margin-top: 1rem; }
+.lesson-body h2 { font-size: 1.6rem; margin-top: 2rem; } .lesson-body h3 { font-size: 1.3rem; margin-top: 1.6rem; }
+.lesson-body h4, .lesson-body h5, .lesson-body h6 { font-size: 1.1rem; margin-top: 1.2rem; }
+.lesson-body ul { list-style: disc; padding-left: 1.5rem; } .lesson-body ol { list-style: decimal; padding-left: 1.5rem; }
+.lesson-body li + li { margin-top: .35rem; }
+.lesson-body a { color: #1E6B35; text-decoration: underline; }
+.lesson-body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.lesson-body th, .lesson-body td { border: 1px solid #cbd5e1; padding: .5rem .75rem; text-align: left; vertical-align: top; }
+.lesson-body th { background: #F3F6F4; color: #1B2A5C; }
+.lesson-body pre { background: #0F1B45; color: #f1f5f9; padding: 1rem; border-radius: .5rem; overflow-x: auto; white-space: pre; font-size: .9rem; }
+.lesson-body code { background: #eef2f0; padding: .1rem .35rem; border-radius: .25rem; font-size: .92em; }
+.lesson-body pre code { background: transparent; padding: 0; }
+.lesson-body blockquote { border-left: 4px solid #1E6B35; padding-left: 1rem; font-style: italic; }
+.lesson-body img { max-width: 100%; height: auto; } .lesson-body audio { width: 100%; }
+.lesson-body hr { border-color: #e2e8f0; } .lesson-body mark { background: #E4EEE7; }

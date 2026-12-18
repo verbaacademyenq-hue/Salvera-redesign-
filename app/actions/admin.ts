@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { emailOf } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
-import { priceToMinor, splitLines, MAX_UPLOAD_BYTES } from "@/lib/validation";
+import { priceToMinor, splitLines, MAX_UPLOAD_BYTES, MAX_LESSON_CHARS } from "@/lib/validation";
 
 const uuid = z.string().uuid();
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -16,68 +16,28 @@ const go = (path: string, kind: "ok" | "err", key: string): never => {
 
 export async function reviewPayment(fd: FormData) {
   const { supabase, user } = await requireAdmin();
-  const p = z.object({
-    id: uuid,
-    decision: z.enum(["approve", "reject"]),
-    note: z.string().max(500)
-  }).safeParse({
-    id: fd.get("paymentId"),
-    decision: fd.get("decision"),
-    note: s(fd, "note")
-  });
-
+  const p = z.object({ id: uuid, decision: z.enum(["approve", "reject"]), note: z.string().max(500) }).safeParse({ id: fd.get("paymentId"), decision: fd.get("decision"), note: s(fd, "note") });
   if (!p.success) return go("/admin/payments", "err", "invalid");
-
   const { id, decision, note } = p.data;
-  const { data: pay } = await supabase.from("payments")
-    .select("id,enrolment_id,lesson_id,status,enrolments(learner_id,course_id,courses(title)),lessons(title,sequence_no)")
-    .eq("id", id).single();
-
-  if (!pay || !["pending", "evidence_submitted", "under_review"].includes(pay.status)) {
-    return go("/admin/payments", "err", "nothing");
-  }
-
-  const up = await supabase.from("payments").update({
-    status: decision === "approve" ? "approved" : "rejected",
-    reviewer: user.id,
-    reviewed_at: new Date().toISOString(),
-    admin_note: note || null
-  }).eq("id", id)
-    .in("status", ["pending", "evidence_submitted", "under_review"]);
-
+  const { data: pay } = await supabase.from("payments").select("id,enrolment_id,status,enrolments(learner_id,courses(title))").eq("id", id).single();
+  if (!pay || pay.status !== "pending") return go("/admin/payments", "err", "nothing");
+  const up = await supabase.from("payments").update({ status: decision === "approve" ? "approved" : "rejected", reviewed_by: user.id, reviewed_at: new Date().toISOString(), note: note || null }).eq("id", id).eq("status", "pending");
   if (up.error) return go("/admin/payments", "err", "db");
-
-  const e: any = pay.enrolments;
-  if (decision === "approve" && e) {
-    const en = await supabase.from("enrolments")
-      .update({ status: "active" })
-      .eq("id", pay.enrolment_id)
-      .in("status", ["pending_payment", "active"]);
+  if (decision === "approve") {
+    const en = await supabase.from("enrolments").update({ status: "active" }).eq("id", pay.enrolment_id).eq("status", "requested");
     if (en.error) return go("/admin/payments", "err", "db");
   }
-
-  const to = e ? await emailOf(e.learner_id) : null;
-  const courseTitle = e?.courses?.title ?? "your course";
-  const lessonTitle = (pay as any).lessons?.title ?? "your lesson";
-
-  await sendEmail(
-    to,
-    decision === "approve" ? "SALVERA lesson payment approved" : "SALVERA lesson payment update",
-    decision === "approve"
-      ? `Your $10 USD payment for ${lessonTitle} in ${courseTitle} has been approved. Log in to access your lesson.`
-      : `Your payment for ${lessonTitle} in ${courseTitle} was not approved.${note ? ` Note: ${note}` : ""} Please log in to review the details.`
-  );
-
+  const e: any = pay.enrolments; const to = e ? await emailOf(e.learner_id) : null; const title = e?.courses?.title ?? "your course";
+  await sendEmail(to, decision === "approve" ? "Your SALVERA enrolment is confirmed" : "Your SALVERA payment was not approved",
+    decision === "approve" ? `Your payment for ${title} has been approved. Log in to start learning.`
+      : `Your payment for ${title} could not be approved.${note ? ` Note: ${note}` : ""} Please log in to submit it again or contact us.`);
   revalidatePath("/admin/payments");
-  revalidatePath("/dashboard");
-  if (e?.course_id) revalidatePath(`/learn/${e.course_id}`);
-
   return go("/admin/payments", "ok", decision === "approve" ? "payment_approved" : "payment_rejected");
 }
 
 const course = z.object({
   title: z.string().trim().min(2).max(200), language: z.enum(["English", "French"]), level: z.enum(["Pre-A1", "A1", "A2", "B1", "B2"]),
-  description: z.string().max(5000), objectives: z.string().max(5000), content_overview: z.string().max(10000),
+  description: z.string().max(20000), objectives: z.string().max(20000), content_overview: z.string().max(100000),
   price: z.string().regex(/^\d*(\.\d{1,2})?$/), currency: z.string().trim().min(3).max(5),
 });
 export async function saveCourse(fd: FormData) {
@@ -103,8 +63,10 @@ export async function addLesson(fd: FormData) {
   const p = z.object({ courseId: uuid, title: z.string().trim().min(1).max(200) }).safeParse({ courseId: fd.get("courseId"), title: fd.get("title") });
   if (!p.success) return go(`/admin/courses/${s(fd, "courseId")}`, "err", "invalid");
   const path = `/admin/courses/${p.data.courseId}`;
-  const { data: last } = await supabase.from("lessons").select("sequence_no").eq("course_id", p.data.courseId).order("sequence_no", { ascending: false }).limit(1);
-  const r = await supabase.from("lessons").insert({ course_id: p.data.courseId, title: p.data.title, content_text: s(fd, "body").slice(0, 50000), sequence_no: (last?.[0]?.sequence_no ?? 0) + 1 });
+  const body = s(fd, "body");
+  if (body.length > MAX_LESSON_CHARS) return go(path, "err", "too_long");
+  const { data: last } = await supabase.from("lessons").select("position").eq("course_id", p.data.courseId).order("position", { ascending: false }).limit(1);
+  const r = await supabase.from("lessons").insert({ course_id: p.data.courseId, title: p.data.title, body, position: (last?.[0]?.position ?? 0) + 1 });
   revalidatePath(path); return go(path, r.error ? "err" : "ok", r.error ? "db" : "lesson_added");
 }
 export async function saveLesson(fd: FormData) {
@@ -112,7 +74,9 @@ export async function saveLesson(fd: FormData) {
   const p = z.object({ id: uuid, courseId: uuid, title: z.string().trim().min(1).max(200) }).safeParse({ id: fd.get("id"), courseId: fd.get("courseId"), title: fd.get("title") });
   if (!p.success) return go(`/admin/courses/${s(fd, "courseId")}`, "err", "invalid");
   const path = `/admin/courses/${p.data.courseId}`;
-  const r = await supabase.from("lessons").update({ title: p.data.title, content_text: s(fd, "body").slice(0, 50000) }).eq("id", p.data.id);
+  const body = s(fd, "body");
+  if (body.length > MAX_LESSON_CHARS) return go(path, "err", "too_long");
+  const r = await supabase.from("lessons").update({ title: p.data.title, body }).eq("id", p.data.id);
   revalidatePath(path); return go(path, r.error ? "err" : "ok", r.error ? "db" : "lesson_saved");
 }
 export async function deleteLesson(fd: FormData) {

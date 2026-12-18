@@ -1,69 +1,33 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { requireUser, canAccessCourse } from "@/lib/auth";
-import PaymentForm from "@/components/PaymentForm";
-
 export const dynamic = "force-dynamic";
 
 export default async function CourseOutline({ params }: { params: { courseId: string } }) {
   const { supabase, user } = await requireUser(`/learn/${params.courseId}`);
   if (!/^[0-9a-f-]{36}$/i.test(params.courseId)) notFound();
-
-  if (!(await canAccessCourse(supabase, user.id, params.courseId))) {
-    redirect(`/catalogue/${params.courseId}`);
-  }
-
-  const { data: course } = await supabase.from("courses")
-    .select("title,level,language").eq("id", params.courseId).single();
-
-  const { data: enrolment } = await supabase.from("enrolments")
-    .select("id,status").eq("learner_id", user.id)
-    .eq("course_id", params.courseId)
-    .in("status", ["pending_payment", "active"]).maybeSingle();
-
-  const { data: outline } = await supabase.rpc("course_outline", {
-    cid: params.courseId
-  });
-
-  if (!course || !enrolment || !outline) notFound();
-
+  if (!(await canAccessCourse(supabase, user.id, params.courseId))) redirect(`/catalogue/${params.courseId}`);
+  const { data: course } = await supabase.from("courses").select("title,level,language").eq("id", params.courseId).single();
+  const { data: outline } = await supabase.rpc("course_outline", { cid: params.courseId });
+  if (!course || !outline) notFound(); // not enrolled/authorised returns an empty outline
   const lessons = outline as any[];
-  const nextPayment = lessons.find((l) => l.eligible_for_payment);
-
+  const { data: resources } = await supabase.from("materials").select("id,title,storage_path").eq("course_id", params.courseId).is("lesson_id", null).eq("downloadable", true);
+  const files = await Promise.all((resources ?? []).map(async (m) => ({ ...m, url: (await supabase.storage.from("materials").createSignedUrl(m.storage_path, 600)).data?.signedUrl })));
   return (
     <main className="mx-auto max-w-3xl px-5 py-12">
       <Link href="/dashboard" className="underline">Dashboard</Link>
       <h1 className="text-3xl mt-3">{course.title}</h1>
-      <p className="mt-2 text-sm">{course.language} · {course.level}</p>
-
-      {nextPayment && (
-        <section className="mt-6 border border-slate-200 rounded-md p-5">
-          <h2 className="text-xl">Pay for your next lesson</h2>
-          <p className="mt-2">
-            Lesson {nextPayment.sequence_no}: {nextPayment.title}
-          </p>
-          <p className="mt-1 font-medium">$10 USD</p>
-          <PaymentForm enrolmentId={enrolment.id} lessonId={nextPayment.id} />
-        </section>
-      )}
-
-      {!lessons.length && <p className="mt-6">No lessons have been added yet.</p>}
-
+      {!lessons.length && <p className="mt-6">No lessons have been added to this course yet.</p>}
       <ol className="mt-6 space-y-2">
-        {lessons.map((l) => (
+        {lessons.map((l, i) => (
           <li key={l.id} className="border border-slate-200 rounded-md p-4 flex items-center justify-between gap-3">
-            <span>
-              {l.sequence_no}. {l.title}
-              {l.completed && <span className="ml-2 text-sm">Completed</span>}
-              {!l.completed && l.paid && <span className="ml-2 text-sm">Payment approved</span>}
-              {l.payment_pending && <span className="ml-2 text-sm">Payment under review</span>}
-            </span>
-            {l.unlocked
-              ? <Link href={`/learn/${params.courseId}/${l.id}`} className="btn btn-outline">{l.completed ? "Review" : "Open"}</Link>
+            <span>{i + 1}. {l.title}</span>
+            {l.unlocked ? <Link href={`/learn/${params.courseId}/${l.id}`} className="btn btn-outline">{l.completed ? "Review" : "Open"}</Link>
               : <span className="text-sm">Locked</span>}
-          </li>
-        ))}
+          </li>))}
       </ol>
+      {files.some((f) => f.url) && (<section className="mt-8"><h2 className="text-xl">Course resources</h2><ul className="mt-2 space-y-1">{files.filter((f) => f.url).map((f) => <li key={f.id}><a href={f.url} className="underline" rel="noopener">{f.title}</a></li>)}</ul></section>)}
     </main>
   );
 }
