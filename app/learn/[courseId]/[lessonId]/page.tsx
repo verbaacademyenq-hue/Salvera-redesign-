@@ -1,4 +1,5 @@
 import SubmitButton from "@/components/SubmitButton";
+import LessonBody from "@/components/LessonBody";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -52,9 +53,7 @@ export default async function LessonPage({
         All lessons
       </Link>
       <h1 className="text-3xl mt-3">{lesson.title}</h1>
-      <div className="mt-6 whitespace-pre-wrap leading-relaxed">
-        {lesson.content_text}
-      </div>
+      <LessonBody body={lesson.content_text} />
 
       <form action={completeLesson} className="mt-10">
         <input type="hidden" name="lessonId" value={lesson.id} />
