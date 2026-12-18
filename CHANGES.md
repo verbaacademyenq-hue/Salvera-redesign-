@@ -14,6 +14,3 @@ No changes to: authentication, server actions for enrolment/payments/lessons/cer
 
 # Auth repair phase
 Specific login errors (unconfirmed email, rate limit, wrong password); administrators land on /admin; admin detection uses maybeSingle with a visible notice instead of a silent redirect; password-reset flow made robust (site URL from the real request, token_hash + code callback, stray-code forwarding from any page, recovery hint cookie, real error reporting, expired-link handling, specific password-update messages); signup handles an immediate session; Account page shows account type. New: lib/auth-helpers.ts, supabase/verify.sql (read-only), supabase/fix-admin.sql (data repair), AUTH_REPAIR.md, tests/auth.test.ts. No schema changes.
-
-# Content rendering and truncation repair
-Lessons now render HTML safely (lib/richtext.ts, components/LessonBody.tsx, lesson typography); the admin editor no longer silently truncates lessons at 50,000 characters (refuses over 400,000 with a message); course description limits raised; lesson numbering shows order not stored position; read-only supabase/audit-content.sql; CONTENT_AUDIT.md. No data, auth, payment, pricing or policy changes.

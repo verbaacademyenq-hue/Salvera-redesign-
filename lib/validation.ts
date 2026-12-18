@@ -14,5 +14,3 @@ export function priceToMinor(v: string): number | null {
 }
 export function splitLines(v: string): string[] { return v.split("\n").map((x) => x.trim()).filter(Boolean); }
 export function progressPercent(done: number, total: number): number { return total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0; }
-// Lessons are saved in full. Anything longer than this is REFUSED with a message, never silently cut.
-export const MAX_LESSON_CHARS = 400_000;
