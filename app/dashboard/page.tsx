@@ -8,7 +8,7 @@ export default async function Dashboard({ searchParams }: { searchParams: { noti
   const { supabase, user } = await requireUser();
   const [{ data: profile }, { data: enrols }] = await Promise.all([
     supabase.from("profiles").select("full_name,role").eq("id", user.id).single(),
-    supabase.from("enrolments").select("id,status,courses(id,title,language,level)").eq("learner_id", user.id).order("created_at", { ascending: false }),
+    supabase.from("enrolments").select("id,status,courses(id,title,language,level)").eq("learner_id", user.id),
   ]);
   const list = (enrols ?? []).filter((e: any) => e.courses);
   const ids = list.map((e) => e.id);
