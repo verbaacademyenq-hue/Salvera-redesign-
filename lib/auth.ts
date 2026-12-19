@@ -16,9 +16,15 @@ export async function requireAdmin() {
 export async function canAccessCourse(supabase: any, userId: string, courseId: string): Promise<boolean> {
   // A pending-payment learner must see the course outline to pay for lesson one.
   // Lesson content itself remains protected by lesson_unlocked() and RLS.
-  const { data: enrolment } = await supabase.from("enrolments")
+  const { data: enrolment, error } = await supabase.from("enrolments")
     .select("id,status").eq("learner_id", userId).eq("course_id", courseId)
     .in("status", ["pending_payment", "active", "completed"]).maybeSingle();
+
+  console.log("[SALVERA course access]", {
+    userId, courseId, enrolment, error: error?.message ?? null
+  });
+
+  if (error) throw new Error(`Course access check failed: ${error.message}`);
   if (enrolment) return true;
   const { data: p } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
   return p?.role === "admin";
