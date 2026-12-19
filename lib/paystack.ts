@@ -3,7 +3,6 @@ import { sendEmail } from "@/lib/email";
 import { isFreshPositiveRate, paystackTransactionMatches, toPesewas, verifyPaystackSignature } from "@/lib/paystack-utils";
 
 const PAYSTACK_API = "https://api.paystack.co";
-const USD_PER_LESSON = 10;
 
 type RateSnapshot = {
   rate: number;
@@ -121,10 +120,11 @@ export async function verifyAndRecordPaystackPayment(reference: string) {
     throw new Error("Paystack customer email does not match the learner account.");
   }
   const expectedAmount = Number(payment.paystack_amount_pesewas);
-  if (payment.currency !== "USD" || Number(payment.amount_usd) !== USD_PER_LESSON ||
-      Number(payment.amount) !== USD_PER_LESSON ||
+  const expectedUsd = Number(payment.amount_usd);
+  if (payment.currency !== "USD" || !Number.isFinite(expectedUsd) || expectedUsd <= 0 ||
+      Number(payment.amount) !== expectedUsd ||
       !Number.isFinite(Number(payment.exchange_rate)) || Number(payment.exchange_rate) <= 0 ||
-      expectedAmount !== toPesewas(USD_PER_LESSON, Number(payment.exchange_rate)) ||
+      expectedAmount !== toPesewas(expectedUsd, Number(payment.exchange_rate)) ||
       !paystackTransactionMatches(tx, reference, expectedAmount)) {
     throw new Error("Paystack transaction details do not match the expected payment.");
   }
@@ -161,5 +161,3 @@ export async function verifyAndRecordPaystackPayment(reference: string) {
   }
   return { alreadyVerified: false, courseId: (payment.enrolments as any)?.course_id as string | undefined };
 }
-
-export const PAYSTACK_LESSON_USD = USD_PER_LESSON;

@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { checkEvidence } from "@/lib/validation";
 import { sendEmail } from "@/lib/email";
 import { adminClient } from "@/lib/supabase/admin";
+import { getLessonPriceUsd } from "@/lib/lesson-pricing";
 
 const uuid = z.string().uuid();
 
@@ -60,6 +61,13 @@ export async function submitPayment(_: unknown, fd: FormData) {
     return { error: "This lesson is not yet available for payment. Complete the previous lesson first, or check whether a payment is already awaiting review." };
   }
 
+  let lessonUsd: number;
+  try {
+    lessonUsd = await getLessonPriceUsd(enr.course_id, lesson.data);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Lesson price could not be verified." };
+  }
+
   let evidence_path: string | null = null;
   const file = fd.get("evidence");
 
@@ -89,7 +97,7 @@ export async function submitPayment(_: unknown, fd: FormData) {
   const { error } = await db.from("payments").insert({
     enrolment_id: enr.id,
     lesson_id: lesson.data,
-    amount: 10.00,
+    amount: lessonUsd,
     currency: "USD",
     reference: reference.data,
     evidence_path,
@@ -106,7 +114,7 @@ export async function submitPayment(_: unknown, fd: FormData) {
   await sendEmail(
     process.env.ADMIN_NOTIFY_EMAIL ?? null,
     "SALVERA lesson payment awaiting review",
-    `A learner submitted a USD 10 payment for lesson ${lesson.data}. Reference: ${reference.data}. Please review it in the admin dashboard.`
+    `A learner submitted a USD ${lessonUsd.toFixed(2)} payment for lesson ${lesson.data}. Reference: ${reference.data}. Please review it in the admin dashboard.`
   );
 
   revalidatePath("/dashboard");
