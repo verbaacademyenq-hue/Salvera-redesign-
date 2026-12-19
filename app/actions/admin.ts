@@ -30,7 +30,7 @@ export async function reviewPayment(fd: FormData) {
 
   const { id, decision, note } = p.data;
   const { data: pay } = await supabase.from("payments")
-    .select("id,enrolment_id,lesson_id,status,paystack_reference,paystack_status,paystack_transaction_id,verified_at,enrolments(learner_id,course_id,courses(title)),lessons(title,sequence_no)")
+    .select("id,enrolment_id,lesson_id,status,amount,amount_usd,paystack_reference,paystack_status,paystack_transaction_id,verified_at,enrolments(learner_id,course_id,courses(title)),lessons(title,sequence_no)")
     .eq("id", id).single();
 
   if (!pay || !["pending", "evidence_submitted", "under_review"].includes(pay.status)) {
@@ -71,7 +71,7 @@ export async function reviewPayment(fd: FormData) {
     to,
     decision === "approve" ? "SALVERA lesson payment approved" : "SALVERA lesson payment update",
     decision === "approve"
-      ? `Your $10 USD payment for ${lessonTitle} in ${courseTitle} has been approved. Log in to access your lesson.`
+      ? `Your $${Number(pay.amount_usd ?? pay.amount).toFixed(2)} USD payment for ${lessonTitle} in ${courseTitle} has been approved. Log in to access your lesson.`
       : `Your payment for ${lessonTitle} in ${courseTitle} was not approved.${note ? ` Note: ${note}` : ""} Please log in to review the details.`
   );
 
