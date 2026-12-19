@@ -18,7 +18,7 @@ export async function canAccessCourse(supabase: any, userId: string, courseId: s
   // Lesson content itself remains protected by lesson_unlocked() and RLS.
   const { data: enrolment, error } = await supabase.from("enrolments")
     .select("id,status").eq("learner_id", userId).eq("course_id", courseId)
-    .in("status", ["pending_payment", "active", "completed"]).maybeSingle();
+    .in("status", ["pending_payment", "active"]).maybeSingle();
 
   console.log("[SALVERA course access]", {
     userId, courseId, enrolment, error: error?.message ?? null
