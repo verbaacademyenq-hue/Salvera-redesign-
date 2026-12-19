@@ -14,7 +14,7 @@ export default async function Payments({
   const { supabase } = await requireAdmin();
 
   const { data: pays, error } = await supabase.from("payments")
-    .select("id,reference,evidence_path,amount,currency,created_at,status,lessons(title,sequence_no),enrolments(learner_id,courses(title,level),profiles(full_name))")
+    .select("id,reference,evidence_path,amount,currency,created_at,status,paystack_reference,paystack_status,paystack_transaction_id,verified_at,paystack_amount_pesewas,exchange_rate,exchange_rate_updated_at,exchange_rate_provider,exchange_rate_attribution_url,lessons(title,sequence_no),enrolments(learner_id,courses(title,level),profiles(full_name))")
     .in("status", ["pending", "evidence_submitted", "under_review"])
     .order("created_at")
     .limit(50);
@@ -50,7 +50,13 @@ export default async function Payments({
             <p className="mt-1">
               Amount: <strong>{p.currency} {Number(p.amount).toFixed(2)}</strong>
             </p>
-            <p>Reference: <strong>{p.reference}</strong></p>
+            <p>Reference: <strong>{p.paystack_reference ?? p.reference}</strong></p>
+            {p.paystack_reference && <div className="mt-2 rounded bg-slate-50 p-3 text-sm">
+              <p>Method: Paystack · GHS {(Number(p.paystack_amount_pesewas ?? 0) / 100).toFixed(2)}</p>
+              <p>Verification: {p.verified_at && p.paystack_status === "success" ? "Verified by Paystack — awaiting your approval" : "Not verified"}</p>
+              {p.exchange_rate && <p>Rate: 1 USD = {Number(p.exchange_rate).toFixed(4)} GHS ({p.exchange_rate_provider ?? "rate provider"})</p>}
+              {p.exchange_rate_attribution_url && <a className="underline" href={p.exchange_rate_attribution_url} target="_blank" rel="noopener">Exchange-rate source</a>}
+            </div>}
             <p className="text-sm">Status: {p.status.replaceAll("_", " ")}</p>
             {p.url
               ? <a href={p.url} className="underline" target="_blank" rel="noopener">View evidence</a>
@@ -64,6 +70,7 @@ export default async function Payments({
               </label>
               <div className="flex flex-wrap gap-3">
                 <SubmitButton name="decision" value="approve"
+                  disabled={Boolean(p.paystack_reference && !(p.paystack_status === "success" && p.verified_at && p.paystack_transaction_id))}
                   confirm="Approve this lesson payment?"
                   className="btn btn-green">
                   Approve lesson payment
@@ -73,6 +80,8 @@ export default async function Payments({
                   Reject
                 </SubmitButton>
               </div>
+              {p.paystack_reference && !(p.paystack_status === "success" && p.verified_at && p.paystack_transaction_id) &&
+                <p className="text-sm text-amber-800">Approval is disabled until Paystack verification succeeds.</p>}
             </form>
           </li>
         ))}

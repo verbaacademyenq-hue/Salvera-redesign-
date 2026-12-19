@@ -7,7 +7,7 @@ export default function CourseForm({ c }: { c?: any }) {
       <div className="grid grid-cols-2 gap-3">
         <label className="block">Language<select name="language" defaultValue={c?.language ?? "English"} className="field mt-1"><option>English</option><option>French</option></select></label>
         <label className="block">Level<select name="level" defaultValue={c?.level ?? "A1"} className="field mt-1">{["Pre-A1", "A1", "A2", "B1", "B2"].map((l) => <option key={l}>{l}</option>)}</select></label>
-        <label className="block">Price (e.g. 150.00)<input name="price" defaultValue={c?.price_minor != null ? (c.price_minor / 100).toFixed(2) : ""} className="field mt-1" inputMode="decimal" /></label>
+        <label className="block">Price (e.g. 150.00)<input name="price" defaultValue={c?.price != null ? Number(c.price).toFixed(2) : ""} className="field mt-1" inputMode="decimal" /></label>
         <label className="block">Currency<input name="currency" defaultValue={c?.currency ?? "GHS"} required className="field mt-1" /></label>
       </div>
       <label className="block">Description<textarea name="description" rows={4} defaultValue={c?.description ?? ""} className="field mt-1" /></label>

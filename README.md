@@ -73,3 +73,10 @@ Netlify's free plan includes 100 form submissions per month. Every enquiry is al
 - Exams: `lib/exams.ts`. Navigation and levels: `lib/site.ts`. Public email in the footer: `SITE.publicEmail` (empty by default).
 - Affiliations: add verified entries to `SITE.affiliations` in `lib/site.ts`; a section appears on the Exam Preparation page only when the list is not empty.
 - Logo: replace `public/logo.svg`.
+
+
+## Paystack per-lesson payments
+
+Paystack checkout is server-initialized at `/api/paystack/initialize`; callbacks and webhooks both re-query Paystack before recording verification. Verified transactions remain pending SALVERA approval. The learner interface retains the manual bank/mobile-money reference and evidence route. Configure `PAYSTACK_SECRET_KEY` only as a server-side Netlify environment variable, and configure the Paystack webhook URL as `https://YOUR-SITE/api/paystack/webhook` with the `charge.success` event. Set `NEXT_PUBLIC_SITE_URL` to the canonical deployed site URL.
+
+Apply `supabase/per_lesson_paystack.sql` only after confirming the live database already has the per-lesson schema from `supabase/per_lesson_payments.sql` (including `lesson_id`, `sequence_no`, `required_to_complete`, `lesson_completions`, `amount`, and the current payment status values). The Paystack migration is an extension, not a replacement for the per-lesson migration. Test in a separate Supabase project and with Paystack test keys before production.

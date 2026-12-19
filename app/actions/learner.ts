@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { checkEvidence } from "@/lib/validation";
 import { sendEmail } from "@/lib/email";
+import { adminClient } from "@/lib/supabase/admin";
 
 const uuid = z.string().uuid();
 
@@ -78,7 +79,14 @@ export async function submitPayment(_: unknown, fd: FormData) {
     if (error) return { error: "Evidence upload failed. Please try again." };
   }
 
-  const { error } = await supabase.from("payments").insert({
+  // Learner inserts are disabled by the Paystack migration. Manual bank/mobile
+  // payments still use this authenticated, server-validated action via service role.
+  const db = adminClient();
+  if (!db) {
+    if (evidence_path) await supabase.storage.from("salvera-private").remove([evidence_path]);
+    return { error: "Payment submission is temporarily unavailable. Please contact SALVERA." };
+  }
+  const { error } = await db.from("payments").insert({
     enrolment_id: enr.id,
     lesson_id: lesson.data,
     amount: 10.00,

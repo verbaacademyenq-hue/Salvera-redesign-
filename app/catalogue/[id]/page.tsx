@@ -16,7 +16,7 @@ export default async function CourseDetails({ params }: { params: { id: string }
     <main className="mx-auto max-w-3xl px-5 py-14">
       <p className="flex gap-2"><span className="badge">{c.language}</span><span className="badge-navy">{c.level}</span></p>
       <h1 className="mt-3 text-4xl sm:text-5xl">{c.title}</h1>
-      {c.price_minor != null && <p className="mt-2 font-medium text-navy">{c.currency} {(c.price_minor / 100).toFixed(2)}</p>}
+      {c.price != null && <p className="mt-2 font-medium text-navy">{c.currency} {Number(c.price).toFixed(2)}</p>}
       {c.description && <p className="mt-6 whitespace-pre-wrap">{c.description}</p>}
       {c.objectives?.length > 0 && (<section className="mt-8"><h2 className="text-2xl">What you will learn</h2>
         <ul className="mt-3 list-disc pl-5 space-y-1">{c.objectives.map((o: string, i: number) => <li key={i}>{o}</li>)}</ul></section>)}

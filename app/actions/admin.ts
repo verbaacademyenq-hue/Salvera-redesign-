@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { emailOf } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
-import { priceToMinor, splitLines, MAX_UPLOAD_BYTES } from "@/lib/validation";
+import { splitLines, MAX_UPLOAD_BYTES } from "@/lib/validation";
 
 const uuid = z.string().uuid();
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "");
@@ -30,11 +30,17 @@ export async function reviewPayment(fd: FormData) {
 
   const { id, decision, note } = p.data;
   const { data: pay } = await supabase.from("payments")
-    .select("id,enrolment_id,lesson_id,status,enrolments(learner_id,course_id,courses(title)),lessons(title,sequence_no)")
+    .select("id,enrolment_id,lesson_id,status,paystack_reference,paystack_status,paystack_transaction_id,verified_at,enrolments(learner_id,course_id,courses(title)),lessons(title,sequence_no)")
     .eq("id", id).single();
 
   if (!pay || !["pending", "evidence_submitted", "under_review"].includes(pay.status)) {
     return go("/admin/payments", "err", "nothing");
+  }
+  // Paystack records cannot be approved from a browser return or webhook alone.
+  // They require the server-side verification result persisted by the API.
+  if (pay.paystack_reference && decision === "approve" &&
+      (pay.paystack_status !== "success" || !pay.verified_at || !pay.paystack_transaction_id)) {
+    return go("/admin/payments", "err", "paystack_unverified");
   }
 
   const up = await supabase.from("payments").update({
@@ -43,9 +49,10 @@ export async function reviewPayment(fd: FormData) {
     reviewed_at: new Date().toISOString(),
     admin_note: note || null
   }).eq("id", id)
-    .in("status", ["pending", "evidence_submitted", "under_review"]);
+    .in("status", ["pending", "evidence_submitted", "under_review"])
+    .select("id").maybeSingle();
 
-  if (up.error) return go("/admin/payments", "err", "db");
+  if (up.error || !up.data) return go("/admin/payments", "err", "nothing");
 
   const e: any = pay.enrolments;
   if (decision === "approve" && e) {
@@ -84,10 +91,10 @@ export async function saveCourse(fd: FormData) {
   const { supabase } = await requireAdmin();
   const p = course.safeParse(Object.fromEntries(["title", "language", "level", "description", "objectives", "content_overview", "price", "currency"].map((k) => [k, s(fd, k)])));
   const id = s(fd, "id");
-  if (!p.success || (p.data.price && priceToMinor(p.data.price) === null)) return go(`/admin/courses/${id || "new"}`, "err", "invalid");
+  if (!p.success || (p.data.price && !Number.isFinite(Number(p.data.price)))) return go(`/admin/courses/${id || "new"}`, "err", "invalid");
   const d = p.data;
   const row = { title: d.title, language: d.language, level: d.level, description: d.description, objectives: splitLines(d.objectives), content_overview: d.content_overview,
-    price_minor: d.price ? priceToMinor(d.price) : null, currency: d.currency.toUpperCase(), published: fd.get("published") === "on" };
+    price: d.price ? Number(d.price) : null, currency: d.currency.toUpperCase(), published: fd.get("published") === "on" };
   if (id) {
     uuid.parse(id); const r = await supabase.from("courses").update(row).eq("id", id);
     if (r.error) return go(`/admin/courses/${id}`, "err", "db");

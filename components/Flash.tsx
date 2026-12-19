@@ -2,7 +2,7 @@ const OK: Record<string, string> = { saved: "Saved.", lesson_added: "Lesson adde
   material_added: "Material uploaded.", material_deleted: "Material deleted.", payment_approved: "Payment approved. Course access granted.", payment_rejected: "Payment rejected.",
   status_updated: "Access updated.", certificate_issued: "Certificate issued.", resolved: "Enquiry marked resolved." };
 const ERR: Record<string, string> = { db: "The change could not be saved. Please try again.", invalid: "Check the fields and try again.", file: "File upload failed. Use a file of 4 MB or less.",
-  incomplete: "The learner has not completed every lesson, so no certificate was issued.", nothing: "Nothing to do: that payment is no longer pending." };
+  incomplete: "The learner has not completed every lesson, so no certificate was issued.", nothing: "Nothing to do: that payment is no longer pending.", paystack_unverified: "This Paystack payment has not been verified. It cannot be approved." };
 export default function Flash({ sp }: { sp: { ok?: string; err?: string; saved?: string; error?: string } }) {
   const ok = sp.ok ? OK[sp.ok] : sp.saved ? OK.saved : null;
   const err = sp.err ? ERR[sp.err] : sp.error ? ERR[sp.error === "file" ? "file" : "invalid"] : null;

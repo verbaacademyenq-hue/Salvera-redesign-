@@ -5,7 +5,7 @@ import PaymentForm from "@/components/PaymentForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function CourseOutline({ params }: { params: { courseId: string } }) {
+export default async function CourseOutline({ params, searchParams }: { params: { courseId: string }; searchParams?: { payment?: string } }) {
   const { supabase, user } = await requireUser(`/learn/${params.courseId}`);
   if (!/^[0-9a-f-]{36}$/i.test(params.courseId)) notFound();
 
@@ -35,6 +35,8 @@ export default async function CourseOutline({ params }: { params: { courseId: st
       <Link href="/dashboard" className="underline">Dashboard</Link>
       <h1 className="text-3xl mt-3">{course.title}</h1>
       <p className="mt-2 text-sm">{course.language} · {course.level}</p>
+      {searchParams?.payment === "verified_pending_approval" && <p role="status" className="mt-4 rounded-md border border-forest p-3">Paystack has verified your payment. SALVERA must approve it before the lesson unlocks.</p>}
+      {searchParams?.payment === "verification_failed" && <p role="alert" className="mt-4 rounded-md border border-red-700 p-3">We could not verify that payment yet. Please contact SALVERA before trying to pay again.</p>}
 
       {nextPayment && (
         <section className="mt-6 border border-slate-200 rounded-md p-5">
